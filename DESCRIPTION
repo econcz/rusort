@@ -1,0 +1,27 @@
+Package: rusort
+Title: Stable, Locale-Aware Sorting with First/Last Words
+Version: 2.0.0
+Authors@R: c(
+        person("Ilya", "Bolotov", email = "ilya.bolotov@vse.cz",
+                        role = c("aut", "cre"),
+                        comment = c(ORCID = "0000-0003-1148-7144"))
+    )
+Description: Sorts a data frame stably by the 'ICU' collation rules of a
+    locale, with words whose rows come first or last (matched exactly, as
+    substrings, or as regular expressions), placement of missing values
+    first or last, descending keys that reverse missing values and words
+    as well, and sorting of a subset of rows among their own positions.
+    The R version of the 'Stata' command 'usort' 2.0.0, shared with the
+    'Python' package 'pyusort', the 'Julia' package 'USort.jl' and the
+    'MATLAB'/'Octave' package 'musort'.
+Language: en-US
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.3)
+Imports:
+    stringi (>= 1.7.8),
+    utils
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0
