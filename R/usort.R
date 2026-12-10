@@ -4,7 +4,8 @@
 # sort is stable; numbers are compared as numbers and strings by the ICU
 # collation rules of a locale (stringi); missing values (NA, NaN and "")
 # come last, or first with mfirst = TRUE, and ignorem = TRUE sorts them as
-# ordinary values; first and last list words whose rows come first or last;
+# ordinary values; first and last list words whose rows come first or last
+# (missing values read "." unless ignorem = TRUE);
 # a descending key (-name) reverses the whole order of that key; subset
 # sorts only the selected rows among their own positions; by sorts within
 # groups.
@@ -67,7 +68,7 @@
     list(words = words, mode = mode)
 }
 
-.usort_column <- function(x, fmt, oc, collate) {
+.usort_column <- function(x, fmt, oc, collate, need_text = TRUE) {
     if (is.factor(x)) {
         k <- as.integer(x)
         miss <- is.na(k)
@@ -84,8 +85,9 @@
     if (is.logical(x) || is.numeric(x)) {
         k <- as.numeric(x)
         miss <- is.na(k)
-        return(list(k = ifelse(miss, 0, k), miss = miss,
-                    text = ifelse(miss, NA_character_, sprintf(fmt, k)),
+        return(list(k = ifelse(miss, Inf, k), miss = miss, # . largest
+                    text = if (need_text) ifelse(miss, NA_character_,
+                                                 sprintf(fmt, k)),
                     nums = k, str = FALSE))
     }
     x <- as.character(x)
@@ -96,7 +98,7 @@
     } else {
         k <- rep(NA_real_, length(text))
         key <- collate(text[!miss])
-        k[!miss] <- match(key, sort(unique(key)))
+        k[!miss] <- match(key, sort(unique(key), method = "radix"))
     }
     list(k = ifelse(miss, 0, k), miss = miss, text = text, nums = NULL,
          str = TRUE)
@@ -196,9 +198,10 @@ usort_order <- function(data, keys, by = NULL, subset = NULL, first = NULL,
         }
     }
     bykeys <- function(rows) {           # as Stata's sort: "" first,
-        cols <- list()                   # numeric missing last
-        for (b in by) {
-            v <- .usort_column(data[[b]][rows], fmt, oc, collate)
+        cols <- list()                   # numeric missing last, text in
+        for (b in by) {                  # code-point (byte) order
+            v <- .usort_column(data[[b]][rows], fmt, oc, identity,
+                               need_text = FALSE)
             cl <- rep(4, length(rows))
             cl[v$miss] <- if (v$str) 3 else 5
             cols <- c(cols, list(cl, as.numeric(v$k)))
@@ -215,13 +218,16 @@ usort_order <- function(data, keys, by = NULL, subset = NULL, first = NULL,
     m <- length(idx)
     cols <- bykeys(rows)                 # primary key first
     for (i in seq_along(spec$name)) {
-        v <- .usort_column(data[[spec$name[i]]][rows], fmt, oc, collate)
+        v <- .usort_column(data[[spec$name[i]]][rows], fmt, oc, collate,
+                           need_text = length(fw$words) + length(lw$words) > 0)
         cl <- rep(4, m)
         if (isTRUE(mfirst) && !isTRUE(ignorem)) cl[v$miss] <- 0
         else if (isTRUE(ignorem)) cl[v$miss] <- if (v$str) 3 else 5
         else cl[v$miss] <- 8
         r <- numeric(m)
         if (length(fw$words) || length(lw$words)) {
+            if (!isTRUE(ignorem))        # as Stata: missing reads "."
+                v$text[v$miss] <- "."
             m1 <- if (length(fw$words))
                       .usort_match(v$text, v$nums, fw$words, fw$mode,
                                    ignorecase) else integer(m)
