@@ -185,29 +185,43 @@ usort_order <- function(data, keys, by = NULL, subset = NULL, first = NULL,
         if (!is.null(get(o))) oc[[o]] <- isTRUE(get(o))
     oc <- do.call(stringi::stri_opts_collator, oc)
     n <- nrow(data)
-    if (is.null(subset)) {
-        idx <- seq_len(n)
-    } else if (is.logical(subset)) {
-        if (length(subset) != n)
-            .usort_stop("subset must have one value per row")
-        idx <- which(subset %in% TRUE)
-    } else {
-        idx <- sort(unique(as.integer(subset)))
-        idx <- idx[idx >= 1L & idx <= n]
+    sel <- rep(TRUE, n)
+    if (!is.null(subset)) {
+        if (is.logical(subset)) {
+            if (length(subset) != n)
+                .usort_stop("subset must have one value per row")
+            sel <- subset %in% TRUE
+        } else {
+            sel <- seq_len(n) %in% as.integer(subset)
+        }
     }
-    if (length(idx) < 2L) return(seq_len(n))
+    bykeys <- function(rows) {           # as Stata's sort: "" first,
+        cols <- list()                   # numeric missing last
+        for (b in by) {
+            v <- .usort_column(data[[b]][rows], fmt, oc, collate)
+            cl <- rep(4, length(rows))
+            cl[v$miss] <- if (v$str) 3 else 5
+            cols <- c(cols, list(cl, as.numeric(v$k)))
+        }
+        cols
+    }
+    base <- seq_len(n)                   # all rows sorted by `by`
+    if (length(by) && n > 1L)
+        base <- do.call(order, c(bykeys(base),
+                                 list(base, method = "radix")))
+    idx <- which(sel[base])              # selected, in that order
+    if (length(idx) < 2L) return(base)
+    rows <- base[idx]
     m <- length(idx)
-    cols <- list()
-    vars <- c(by, spec$name)
-    desc <- c(rep(FALSE, length(by)), spec$desc)
-    for (i in seq_along(vars)) {
-        v <- .usort_column(data[[vars[i]]][idx], fmt, oc, collate)
+    cols <- bykeys(rows)                 # primary key first
+    for (i in seq_along(spec$name)) {
+        v <- .usort_column(data[[spec$name[i]]][rows], fmt, oc, collate)
         cl <- rep(4, m)
         if (isTRUE(mfirst) && !isTRUE(ignorem)) cl[v$miss] <- 0
         else if (isTRUE(ignorem)) cl[v$miss] <- if (v$str) 3 else 5
         else cl[v$miss] <- 8
         r <- numeric(m)
-        if (i > length(by) && (length(fw$words) || length(lw$words))) {
+        if (length(fw$words) || length(lw$words)) {
             m1 <- if (length(fw$words))
                       .usort_match(v$text, v$nums, fw$words, fw$mode,
                                    ignorecase) else integer(m)
@@ -221,7 +235,7 @@ usort_order <- function(data, keys, by = NULL, subset = NULL, first = NULL,
             r[m2 > 0L] <- length(lw$words) - m2[m2 > 0L] + 1
         }
         k <- as.numeric(v$k)
-        if (desc[i]) {
+        if (spec$desc[i]) {
             cl <- -cl
             r <- -r
             k <- -k
@@ -229,8 +243,8 @@ usort_order <- function(data, keys, by = NULL, subset = NULL, first = NULL,
         cols <- c(cols, list(cl, r, k))
     }
     o <- do.call(order, c(cols, list(seq_len(m), method = "radix")))
-    p <- seq_len(n)
-    p[idx] <- idx[o]
+    p <- base
+    p[idx] <- rows[o]
     p
 }
 
