@@ -297,7 +297,10 @@ usort_order <- function(data, keys, by = NULL, subset = NULL, first = NULL,
 #' Stable, locale-aware sorting of a data frame with words that come
 #' first or last, placement of missing values and in-place sorting of a
 #' subset of rows: the R version of the Stata command \code{usort} 2.0.0
-#' (also available for Python, Julia and MATLAB/Octave).
+#' (also available as \href{https://github.com/econcz/stata-usort}{usort}
+#' for Stata, \href{https://github.com/econcz/pyusort}{pyusort} for Python,
+#' \href{https://github.com/econcz/USort.jl}{USort.jl} for Julia and
+#' \href{https://github.com/econcz/musort}{musort} for MATLAB/Octave).
 #'
 #' @param data A data frame (or tibble).
 #' @param keys Column names, each with an optional attached \code{+}
