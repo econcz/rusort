@@ -130,28 +130,66 @@
 
 #' Positions that sort a data frame like Stata's usort
 #'
-#' @param data A data frame (or tibble).
-#' @param keys Column names with optional attached signs, as in
-#'   \code{\link{usort}}.
-#' @param by Group columns, sorted ascending before the keys.
-#' @param subset A logical vector (one value per row) or row positions:
-#'   only these rows are sorted, among their own positions.
+#' Computes the row positions that sort a data frame stably by one or
+#' more keys, with the rules of the Stata command \code{usort} 2.0.0:
+#' numbers are compared as numbers and text by the ICU collation rules of
+#' a locale; missing values (\code{NA}, \code{NaN} and \code{""}) come
+#' last, first or among the ordinary values; rows that match words come
+#' first or last; a descending key reverses the whole order of that key,
+#' missing values and words included; only a subset of rows may be sorted,
+#' among its own positions; and rows may be sorted within groups.
+#'
+#' @param data A data frame (or tibble). Columns may be numeric, integer,
+#'   logical, character, factor, \code{Date}, \code{POSIXt} or
+#'   \code{difftime}.
+#' @param keys Column names, each with an optional attached \code{+}
+#'   (ascending, default) or \code{-} (descending): one string such as
+#'   \code{"-mpg price"} or a character vector. Wildcards \code{*} and
+#'   \code{?} are expanded; repeated columns and \code{by} columns are
+#'   skipped; a detached sign (\code{"- mpg"}) is an error.
+#' @param by Group columns. The groups are put in ascending order first
+#'   (text by code point, as Stata's \code{sort}), and the rows are sorted
+#'   within the groups.
+#' @param subset A logical vector (one value per row; \code{NA} counts as
+#'   \code{FALSE}) or row positions (positions outside the data are
+#'   ignored): only these rows are sorted, among their own positions. An
+#'   empty subset sorts nothing.
 #' @param first,last Words whose rows come first (in the order of the
-#'   words) or last (the first word very last); one string may end in
-#'   \code{", pos"}, \code{", rpos"} or \code{", regex"} as in Stata.
-#' @param first_mode,last_mode \code{"exact"}, \code{"pos"},
-#'   \code{"rpos"} or \code{"regex"}.
+#'   words) or last (the first word very last). In one string, the words
+#'   are separated by blanks, a word with blanks is put in double quotes,
+#'   and the string may end in \code{", pos"}, \code{", rpos"} or
+#'   \code{", regex"}, as in Stata; a character vector gives one word per
+#'   element. Numbers are matched as text (see \code{fmt}) and, with exact
+#'   words, as numbers; factors by their labels; a missing value reads
+#'   \code{"."} unless \code{ignorem = TRUE}. An empty word matches
+#'   nothing.
+#' @param first_mode,last_mode \code{"exact"} (default), \code{"pos"}
+#'   (substring), \code{"rpos"} (substring searched from the right) or
+#'   \code{"regex"} (ICU regular expression).
 #' @param ignorecase Match the words regardless of case.
-#' @param mfirst,mlast,ignorem Missing values first, last (default) or as
-#'   ordinary values (strings first, numbers last).
-#' @param locale ICU locale, e.g. \code{"cs_CZ"}; default
-#'   \code{"en_US"} (the root rules).
-#' @param strength,case_first,case_level,normalization,numeric,alternate_shifted,french
-#'   ICU collator settings (see \code{stringi::stri_opts_collator}).
-#' @param fmt \code{sprintf} format of numbers matched as text.
-#' @param collate A function returning sort keys for strings, used
-#'   instead of ICU.
+#' @param mfirst,mlast,ignorem Missing values first, last (default) or
+#'   sorted as ordinary values (\code{""} before all text, \code{NA} after
+#'   all numbers). \code{mfirst} and \code{mlast} may not be combined.
+#' @param locale ICU locale, e.g. \code{"cs_CZ"}; default \code{"en_US"}
+#'   (the root rules).
+#' @param strength,case_first,case_level,normalization,numeric ICU
+#'   collator settings, as in Stata's \code{ustrsortkeyex()}:
+#'   \code{strength} 1 to 5; \code{case_first} \code{"off"},
+#'   \code{"upper"} or \code{"lower"}; the others logical (see
+#'   \code{stringi::stri_opts_collator}).
+#' @param alternate_shifted,french Logical ICU collator settings.
+#' @param fmt \code{sprintf} format of numbers matched as text; default
+#'   \code{"\%.15g"} (Stata: \code{\%21.0g}).
+#' @param collate A function returning sort keys for a character vector,
+#'   used instead of ICU.
 #' @return An integer vector \code{p} such that \code{data[p, ]} is sorted.
+#'   Invalid calls signal a condition of class \code{usort_error}.
+#' @seealso \code{\link{usort}}
+#' @examples
+#' d <- data.frame(make = c("VW Golf", "Audi", "AMC", NA, "VW Polo"),
+#'                 mpg = c(30, 25, 18, 22, 30))
+#' usort_order(d, "-mpg make")
+#' usort_order(d, "make", first = "VW, pos", mfirst = TRUE)
 #' @export
 usort_order <- function(data, keys, by = NULL, subset = NULL, first = NULL,
                         last = NULL, first_mode = "exact",
@@ -256,8 +294,10 @@ usort_order <- function(data, keys, by = NULL, subset = NULL, first = NULL,
 
 #' Sort a data frame like Stata's usort
 #'
-#' Stable, locale-aware sorting with words that come first or last,
-#' placement of missing values and in-place sorting of a subset of rows.
+#' Stable, locale-aware sorting of a data frame with words that come
+#' first or last, placement of missing values and in-place sorting of a
+#' subset of rows: the R version of the Stata command \code{usort} 2.0.0
+#' (also available for Python, Julia and MATLAB/Octave).
 #'
 #' @param data A data frame (or tibble).
 #' @param keys Column names, each with an optional attached \code{+}
@@ -265,15 +305,28 @@ usort_order <- function(data, keys, by = NULL, subset = NULL, first = NULL,
 #'   \code{"-mpg price"} or a character vector; \code{*} and \code{?}
 #'   wildcards are expanded; duplicates and \code{by} columns are skipped.
 #' @param ... Options of \code{\link{usort_order}}: \code{by},
-#'   \code{subset}, \code{first}, \code{last}, \code{mfirst},
-#'   \code{locale}, etc.
-#' @return The sorted data frame.
+#'   \code{subset}, \code{first}, \code{last}, \code{first_mode},
+#'   \code{last_mode}, \code{ignorecase}, \code{mfirst}, \code{mlast},
+#'   \code{ignorem}, \code{locale}, the ICU settings, \code{fmt} and
+#'   \code{collate}.
+#' @return The sorted data frame, with its row names.
+#' @seealso \code{\link{usort_order}}
 #' @examples
-#' d <- data.frame(make = c("VW Golf", "Audi", "AMC", NA, "VW Polo"),
-#'                 mpg = c(30, 25, 18, 22, 30))
-#' usort(d, "-mpg make")
-#' usort(d, "make", first = "VW, pos")
-#' usort(d, "make", subset = 1:3)
+#' cars <- data.frame(
+#'     make = c("AMC Concord", "Buick Opel", "Linc. Mark V", "Merc. Bobcat",
+#'              "Audi 5000", "VW Diesel", "VW Rabbit"),
+#'     mpg = c(22, 26, 12, 22, 17, 41, 25),
+#'     price = c(4099, 4453, 13594, 3829, 9690, 5397, 4697),
+#'     rep78 = c(3, NA, 3, 4, 5, 5, 4),
+#'     foreign = factor(rep(c("Domestic", "Foreign"), c(4, 3))))
+#' usort(cars, "rep78", mfirst = TRUE)              # missing values first
+#' usort(cars, "-mpg -price")                       # descending keys
+#' usort(cars, "-mpg", subset = cars$foreign == "Domestic")
+#' usort(cars, "make", by = "foreign", first = "VW, pos")
+#' usort(cars, "rep78", first = "3", last = "5")
+#' usort(cars, "make", first = "^(linc|merc), regex", ignorecase = TRUE)
+#' w <- data.frame(w = c("Zebra", "čaj", "Hrad", "Chata", "Cesta"))
+#' usort(w, "w", locale = "cs_CZ")                  # Czech rules
 #' @export
 usort <- function(data, keys, ...) {
     data[usort_order(data, keys, ...), , drop = FALSE]

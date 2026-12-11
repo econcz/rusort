@@ -30,41 +30,82 @@ usort_order(
 )
 }
 \arguments{
-\item{data}{A data frame (or tibble).}
+\item{data}{A data frame (or tibble). Columns may be numeric, integer,
+logical, character, factor, \code{Date}, \code{POSIXt} or
+\code{difftime}.}
 
-\item{keys}{Column names with optional attached signs, as in
-\code{\link{usort}}.}
+\item{keys}{Column names, each with an optional attached \code{+}
+(ascending, default) or \code{-} (descending): one string such as
+\code{"-mpg price"} or a character vector. Wildcards \code{*} and
+\code{?} are expanded; repeated columns and \code{by} columns are
+skipped; a detached sign (\code{"- mpg"}) is an error.}
 
-\item{by}{Group columns, sorted ascending before the keys.}
+\item{by}{Group columns. The groups are put in ascending order first
+(text by code point, as Stata's \code{sort}), and the rows are sorted
+within the groups.}
 
-\item{subset}{A logical vector (one value per row) or row positions:
-only these rows are sorted, among their own positions.}
+\item{subset}{A logical vector (one value per row; \code{NA} counts as
+\code{FALSE}) or row positions (positions outside the data are
+ignored): only these rows are sorted, among their own positions. An
+empty subset sorts nothing.}
 
 \item{first, last}{Words whose rows come first (in the order of the
-words) or last (the first word very last); one string may end in
-\code{", pos"}, \code{", rpos"} or \code{", regex"} as in Stata.}
+words) or last (the first word very last). In one string, the words
+are separated by blanks, a word with blanks is put in double quotes,
+and the string may end in \code{", pos"}, \code{", rpos"} or
+\code{", regex"}, as in Stata; a character vector gives one word per
+element. Numbers are matched as text (see \code{fmt}) and, with exact
+words, as numbers; factors by their labels; a missing value reads
+\code{"."} unless \code{ignorem = TRUE}. An empty word matches
+nothing.}
 
-\item{first_mode, last_mode}{\code{"exact"}, \code{"pos"},
-\code{"rpos"} or \code{"regex"}.}
+\item{first_mode, last_mode}{\code{"exact"} (default), \code{"pos"}
+(substring), \code{"rpos"} (substring searched from the right) or
+\code{"regex"} (ICU regular expression).}
 
 \item{ignorecase}{Match the words regardless of case.}
 
-\item{mfirst, mlast, ignorem}{Missing values first, last (default) or as
-ordinary values (strings first, numbers last).}
+\item{mfirst, mlast, ignorem}{Missing values first, last (default) or
+sorted as ordinary values (\code{""} before all text, \code{NA} after
+all numbers). \code{mfirst} and \code{mlast} may not be combined.}
 
-\item{locale}{ICU locale, e.g. \code{"cs_CZ"}; default
-\code{"en_US"} (the root rules).}
+\item{locale}{ICU locale, e.g. \code{"cs_CZ"}; default \code{"en_US"}
+(the root rules).}
 
-\item{strength, case_first, case_level, normalization, numeric, alternate_shifted, french}{ICU collator settings (see \code{stringi::stri_opts_collator}).}
+\item{strength, case_first, case_level, normalization, numeric}{ICU
+collator settings, as in Stata's \code{ustrsortkeyex()}:
+\code{strength} 1 to 5; \code{case_first} \code{"off"},
+\code{"upper"} or \code{"lower"}; the others logical (see
+\code{stringi::stri_opts_collator}).}
 
-\item{fmt}{\code{sprintf} format of numbers matched as text.}
+\item{alternate_shifted, french}{Logical ICU collator settings.}
 
-\item{collate}{A function returning sort keys for strings, used
-instead of ICU.}
+\item{fmt}{\code{sprintf} format of numbers matched as text; default
+\code{"\%.15g"} (Stata: \code{\%21.0g}).}
+
+\item{collate}{A function returning sort keys for a character vector,
+used instead of ICU.}
 }
 \value{
 An integer vector \code{p} such that \code{data[p, ]} is sorted.
+  Invalid calls signal a condition of class \code{usort_error}.
 }
 \description{
-Positions that sort a data frame like Stata's usort
+Computes the row positions that sort a data frame stably by one or
+more keys, with the rules of the Stata command \code{usort} 2.0.0:
+numbers are compared as numbers and text by the ICU collation rules of
+a locale; missing values (\code{NA}, \code{NaN} and \code{""}) come
+last, first or among the ordinary values; rows that match words come
+first or last; a descending key reverses the whole order of that key,
+missing values and words included; only a subset of rows may be sorted,
+among its own positions; and rows may be sorted within groups.
+}
+\examples{
+d <- data.frame(make = c("VW Golf", "Audi", "AMC", NA, "VW Polo"),
+                mpg = c(30, 25, 18, 22, 30))
+usort_order(d, "-mpg make")
+usort_order(d, "make", first = "VW, pos", mfirst = TRUE)
+}
+\seealso{
+\code{\link{usort}}
 }

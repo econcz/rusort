@@ -15,20 +15,37 @@ usort(data, keys, ...)
 wildcards are expanded; duplicates and \code{by} columns are skipped.}
 
 \item{...}{Options of \code{\link{usort_order}}: \code{by},
-\code{subset}, \code{first}, \code{last}, \code{mfirst},
-\code{locale}, etc.}
+\code{subset}, \code{first}, \code{last}, \code{first_mode},
+\code{last_mode}, \code{ignorecase}, \code{mfirst}, \code{mlast},
+\code{ignorem}, \code{locale}, the ICU settings, \code{fmt} and
+\code{collate}.}
 }
 \value{
-The sorted data frame.
+The sorted data frame, with its row names.
 }
 \description{
-Stable, locale-aware sorting with words that come first or last,
-placement of missing values and in-place sorting of a subset of rows.
+Stable, locale-aware sorting of a data frame with words that come
+first or last, placement of missing values and in-place sorting of a
+subset of rows: the R version of the Stata command \code{usort} 2.0.0
+(also available for Python, Julia and MATLAB/Octave).
 }
 \examples{
-d <- data.frame(make = c("VW Golf", "Audi", "AMC", NA, "VW Polo"),
-                mpg = c(30, 25, 18, 22, 30))
-usort(d, "-mpg make")
-usort(d, "make", first = "VW, pos")
-usort(d, "make", subset = 1:3)
+cars <- data.frame(
+    make = c("AMC Concord", "Buick Opel", "Linc. Mark V", "Merc. Bobcat",
+             "Audi 5000", "VW Diesel", "VW Rabbit"),
+    mpg = c(22, 26, 12, 22, 17, 41, 25),
+    price = c(4099, 4453, 13594, 3829, 9690, 5397, 4697),
+    rep78 = c(3, NA, 3, 4, 5, 5, 4),
+    foreign = factor(rep(c("Domestic", "Foreign"), c(4, 3))))
+usort(cars, "rep78", mfirst = TRUE)              # missing values first
+usort(cars, "-mpg -price")                       # descending keys
+usort(cars, "-mpg", subset = cars$foreign == "Domestic")
+usort(cars, "make", by = "foreign", first = "VW, pos")
+usort(cars, "rep78", first = "3", last = "5")
+usort(cars, "make", first = "^(linc|merc), regex", ignorecase = TRUE)
+w <- data.frame(w = c("Zebra", "čaj", "Hrad", "Chata", "Cesta"))
+usort(w, "w", locale = "cs_CZ")                  # Czech rules
+}
+\seealso{
+\code{\link{usort_order}}
 }
